@@ -1,5 +1,6 @@
 mod canvas;
 mod motion;
+mod output;
 mod video;
 
 use anyhow::{Context, Result, ensure};
@@ -22,6 +23,12 @@ struct Args {
     /// Crop each frame before alignment
     #[arg(long, value_name="W:H:X:Y", value_parser=crop)]
     crop: Option<Crop>,
+    /// Directory for PNGs (default ~/Pictures/PureStitch)
+    #[arg(long)]
+    output_dir: Option<PathBuf>,
+    /// Naming scheme (default timestamp)
+    #[arg(long, value_enum)]
+    filename: Option<output::Filename>,
 }
 
 fn crop(value: &str) -> Result<Crop> {
@@ -67,15 +74,12 @@ fn timestamp(value: &str) -> Result<u64> {
 fn main() -> Result<()> {
     let args = Args::parse();
     ensure!(args.end > args.start, "end must follow start");
-    let mut name = args
-        .video
-        .file_stem()
-        .context("missing filename")?
-        .to_owned();
-    name.push(format!("-{}-{}.png", args.start, args.end));
-    let output = args.video.with_file_name(name);
+    let output = output::destination(&args)?;
     ensure!(!output.try_exists()?, "{} already exists", output.display());
     let canvas = stitch(&args)?;
+    let directory = output.parent().context("missing output directory")?;
+    std::fs::create_dir_all(directory)
+        .with_context(|| format!("cannot create {}", directory.display()))?;
     save_png(canvas, &output)?;
     println!("{}", output.display());
     Ok(())
