@@ -22,6 +22,15 @@ fn render(
     height: usize,
     pixel: fn(usize, usize) -> [u8; 3],
 ) -> tempfile::TempDir {
+    render_with_border(positions, (width, height), pixel, false)
+}
+
+fn render_with_border(
+    positions: &[(usize, usize)],
+    (width, height): (usize, usize),
+    pixel: fn(usize, usize) -> [u8; 3],
+    dark_border: bool,
+) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let video = dir.path().join("test pan.mkv");
     let mut encoder = Command::new("ffmpeg")
@@ -48,7 +57,18 @@ fn render(
     let mut input = encoder.stdin.take().unwrap();
     for &(left, top) in positions {
         let frame: Vec<_> = (top..top + height)
-            .flat_map(|y| (left..left + width).flat_map(move |x| pixel(x, y)))
+            .flat_map(|y| {
+                (left..left + width).flat_map(move |x| {
+                    let rgb = pixel(x, y);
+                    if dark_border
+                        && (x == left || y == top || x == left + width - 1 || y == top + height - 1)
+                    {
+                        rgb.map(|c| c.saturating_sub(13))
+                    } else {
+                        rgb
+                    }
+                })
+            })
             .collect();
         input.write_all(&frame).unwrap();
     }
@@ -82,6 +102,51 @@ fn check(positions: &[(usize, usize)]) {
             assert_eq!(pixel, [r, g, b, 255]);
         } else {
             assert_eq!(pixel, [0; 4]);
+        }
+    }
+}
+
+#[test]
+fn frame_borders_do_not_leave_lines_in_the_interior() {
+    for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1)] {
+        let steps = [0, 1, 1, 5, 12, 21].map(|step| {
+            let at = |direction: i32| (21 + direction * step) as usize;
+            (at(dx), at(dy))
+        });
+        let dir = render_with_border(&steps, (96, 64), color, true);
+        let result = Command::new(env!("CARGO_BIN_EXE_pstitch"))
+            .arg(dir.path().join("test pan.mkv"))
+            .args(["0", "0.6"])
+            .env("HOME", dir.path())
+            .env("XDG_CONFIG_HOME", dir.path())
+            .output()
+            .unwrap();
+        let path = String::from_utf8_lossy(&result.stdout).trim().into();
+        let (info, pixels) = read_result(result, path);
+        let (w, h) = (info.width as usize, info.height as usize);
+        assert_eq!(
+            (w, h),
+            (
+                96 + 21 * dx.unsigned_abs() as usize,
+                64 + 21 * dy.unsigned_abs() as usize
+            )
+        );
+        let (left, top) = (steps[0].0.min(steps[5].0), steps[0].1.min(steps[5].1));
+        for y in 1..h - 1 {
+            for x in 1..w - 1 {
+                // Only a pixel seen inside a frame has a clean source.
+                if !steps.iter().any(|&(a, b)| {
+                    (a + 1..a + 95).contains(&(left + x)) && (b + 1..b + 63).contains(&(top + y))
+                }) {
+                    continue;
+                }
+                let i = 4 * (y * w + x);
+                assert_eq!(
+                    pixels[i..i + 3],
+                    color(left + x, top + y),
+                    "at {x},{y} for {dx},{dy}"
+                );
+            }
         }
     }
 }

@@ -2,6 +2,18 @@
 
 Turn one continuous anime camera pan into a full-resolution PNG. Mark the beginning and end of the shot. `pstitch` measures movement from the artwork, so the camera can speed up, slow down or pause. Horizontal, vertical and diagonal pans work in either direction.
 
+## Example
+
+This shot pans upward. Both frames are 1920 × 1080. PureStitch uses the frames in between to reconstruct the full 1920 × 2361 image.
+
+| Start of the pan | End of the pan |
+| :---: | :---: |
+| ![First frame showing the lower part of a white apron](docs/images/start.png) | ![Last frame showing the face and upper part of the apron](docs/images/end.png) |
+
+<p align="center">
+  <a href="docs/images/stitch.png"><img src="docs/images/stitch.png" width="560" alt="The full vertical stitch from head to skirt against a green background"></a>
+</p>
+
 ## Install on Linux
 
 ### From source
@@ -84,7 +96,7 @@ Both examples target `episode-753500-757200.png` next to the video. The numbers 
 
 ## Choosing a shot
 
-Look for a single drawing sliding past the camera with enough visible detail to match between frames. The CLI decodes the first regular video stream with FFmpeg, compares overlapping frames at several resolutions and copies newly visible strips into a transparent canvas. Diagonal corners outside the shot stay transparent.
+Look for a single drawing sliding past the camera with enough visible detail to match between frames. The CLI decodes the first regular video stream with FFmpeg, compares overlapping frames at several resolutions and copies newly visible strips into a transparent canvas. It replaces up to four pixels along each join with overlapping interior pixels to prevent frame borders from repeating as lines. Diagonal corners outside the shot stay transparent.
 
 - Use a local file in a writable directory. mpv filters, soft subtitles and player rotation overrides are excluded.
 - Alignment uses whole pixels. Fractional motion and compression can leave small seams or drift. Large jumps, repeated patterns, low luminance contrast, moving characters, multiple layers, cuts and zooms can fail or produce incorrect results.
@@ -99,4 +111,4 @@ CI runs the same checks on Ubuntu and macOS. For a manual check, mark a diagonal
 
 ## License
 
-PureStitch and `pstitch-helper.js` are licensed under the [GNU General Public License, version 3 or later](LICENSE). Third-party dependencies and separate mpv scripts retain their own licenses.
+PureStitch and `pstitch-helper.js` are licensed under the [GNU General Public License, version 3 or later](LICENSE). The example images are excluded from the software license. Third-party dependencies and separate mpv scripts retain their own licenses.
