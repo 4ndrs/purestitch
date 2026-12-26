@@ -2,13 +2,51 @@
 
 Turn one continuous anime camera pan into a full-resolution PNG. Mark the beginning and end of the shot. `pstitch` measures movement from the artwork, so the camera can speed up, slow down or pause. Horizontal, vertical and diagonal pans work in either direction.
 
-## Install
+## Install on Linux
 
-On Linux or macOS, install stable Rust and FFmpeg 5.1 or newer. From the repository directory, run `cargo install --locked --path .`. Make sure `pstitch` and `ffmpeg` are on your PATH.
+### From source
+
+Install stable Rust and FFmpeg 5.1 or newer. From a checkout or the unpacked [testing release](https://github.com/4ndrs/purestitch/releases/tag/v0.1.0), run the following commands.
+
+```sh
+cargo install --locked --path .
+pstitch --version
+```
+
+Make sure `pstitch` and `ffmpeg` are on the PATH used by mpv. Cargo normally installs the executable in `~/.cargo/bin/`.
+
+### Gentoo
+
+Once the [overlay package](https://github.com/4ndrs/gentoo-overlay/issues/49) lands, [register the 4ndrs overlay](https://github.com/4ndrs/gentoo-overlay#register-and-sync) if needed. On stable amd64, add this line to `/etc/portage/package.accept_keywords` or a file inside that directory.
+
+```text
+=media-video/purestitch-0.1.0::4ndrs ~amd64
+```
+
+As root, sync the overlay and install the testing version.
+
+```sh
+emaint sync -r 4ndrs
+emerge --ask =media-video/purestitch-0.1.0::4ndrs
+```
 
 ## From mpv
 
-Install [PureMPV](https://github.com/4ndrs/PureMPV) in an mpv build with JavaScript support. Copy [pstitch-helper.js](pstitch-helper.js) into `~/.config/mpv/scripts/` and restart mpv.
+Install [PureMPV](https://github.com/4ndrs/PureMPV#installation) in an mpv build with JavaScript support. On Gentoo, enable the `javascript` USE flag for `media-video/mpv`. The CLI works independently of mpv.
+
+As your normal user, install the helper from the source directory or the folder containing the downloaded [pstitch-helper.js](pstitch-helper.js).
+
+```sh
+install -Dm644 pstitch-helper.js ~/.config/mpv/scripts/pstitch-helper.js
+```
+
+For the Gentoo package, use the installed copy instead.
+
+```sh
+install -Dm644 /usr/share/purestitch/pstitch-helper.js ~/.config/mpv/scripts/pstitch-helper.js
+```
+
+Restart mpv and open a local video.
 
 1. With PureMode on, press **Ctrl+E** at the start of the pan and **Ctrl+E** again just past the last frame you want.
 2. Optionally press **C** at two opposite corners to exclude borders or fixed graphics. The same rectangle is taken from each frame.
@@ -22,6 +60,16 @@ To change the shortcut or executable, create `~/.config/mpv/script-opts/pstitch-
 keybinding=ctrl+j
 executable=pstitch
 ```
+
+### Using pwebm-helper alongside PureStitch
+
+Both helpers read the same PureMPV marks and crop. You can keep both scripts in the mpv scripts directory. [pwebm-helper](https://github.com/4ndrs/pwebm-helper#installation) requires [pwebm](https://github.com/4ndrs/pwebm) for video exports. PureStitch only needs `pstitch-helper.js` and PureMPV for mpv integration.
+
+| Default shortcut | Helper | Output |
+| --- | --- | --- |
+| Ctrl+J | `pstitch-helper.js` | Stitched PNG |
+| Ctrl+O | `pwebm-helper.js` | WebM clip |
+| Ctrl+Shift+O | `pwebm-helper.js` | MKV clip |
 
 ## From the terminal
 
@@ -48,3 +96,7 @@ Look for a single drawing sliding past the camera with enough visible detail to 
 Run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` and `node --test tests/helper.test.cjs`. Tests use synthetic video and Node's built-in test runner.
 
 CI runs the same checks on Ubuntu and macOS. For a manual check, mark a diagonal pan in mpv and confirm PureMPV shows both times. Press Ctrl+J and inspect the saved PNG for continuous outlines and transparent corners. Retry to confirm overwrite protection. Change the range, set a crop and check that the excluded border is gone.
+
+## License
+
+PureStitch and `pstitch-helper.js` are licensed under the [GNU General Public License, version 3 or later](LICENSE). Third-party dependencies and separate mpv scripts retain their own licenses.
