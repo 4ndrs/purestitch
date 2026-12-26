@@ -92,13 +92,36 @@ pstitch episode.mkv 753.500 757.200 --crop 1920:800:0:140
 
 Times accept seconds, MM:SS or HH:MM:SS with up to three decimal places. The end is exclusive. Crop order is width, height, x, y in decoded pixels from the top left.
 
-Both examples target `episode-753500-757200.png` next to the video. The numbers are milliseconds. Move or rename the first result before retrying the same range. Existing files are protected.
+## Saving stitches
+
+By default, the CLI and mpv helper save to `~/Pictures/PureStitch/`. Each PNG uses the current Unix time in microseconds, e.g. `1741140729397902.png`. The time comes from the system clock when you start the stitch. Clock precision depends on the system. The directory is created as needed. Existing files are never overwritten.
+
+To change the defaults, create `~/.config/pstitch/config.toml` (or `$XDG_CONFIG_HOME/pstitch/config.toml` if set to an absolute path). Either setting can be omitted.
+
+```toml
+output_dir = "~/Pictures/PureStitch"
+filename = "timestamp"
+```
+
+| Filename setting | Example output for `episode.mkv` |
+| --- | --- |
+| `timestamp` | `1741140729397902.png` |
+| `video` | `episode.png` |
+| `video-range` | `episode-753500-757200.png` (marks in milliseconds) |
+
+Paths starting with `~/` or `$HOME/` expand to your home directory. Relative paths start at the working directory of the process. Use an absolute path or a home prefix for consistent results from mpv.
+
+Override either setting for a single run with `--output-dir` or `--filename`. For example, save beside a video in the current directory with the original naming scheme.
+
+```sh
+pstitch episode.mkv 12:33.500 12:37.200 --output-dir . --filename video-range
+```
 
 ## Choosing a shot
 
 Look for a single drawing sliding past the camera with enough visible detail to match between frames. The CLI decodes the first regular video stream with FFmpeg, compares overlapping frames at several resolutions and copies newly visible strips into a transparent canvas. It replaces up to four pixels along each join with overlapping interior pixels to prevent frame borders from repeating as lines. Diagonal corners outside the shot stay transparent.
 
-- Use a local file in a writable directory. mpv filters, soft subtitles and player rotation overrides are excluded.
+- Use a local video file and a writable output directory. mpv filters, soft subtitles and player rotation overrides are excluded.
 - Alignment uses whole pixels. Fractional motion and compression can leave small seams or drift. Large jumps, repeated patterns, low luminance contrast, moving characters, multiple layers, cuts and zooms can fail or produce incorrect results.
 - Frame size is limited to 40 megapixels and 16384 pixels per side. The output and cumulative new strips are each limited to 100 megapixels. Every frame in the interval is decoded.
 - Automatic boundary detection from a single timestamp is [future work](https://github.com/4ndrs/purestitch/issues/3).
@@ -107,7 +130,7 @@ Look for a single drawing sliding past the camera with enough visible detail to 
 
 Run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` and `node --test tests/helper.test.cjs`. Tests use synthetic video and Node's built-in test runner.
 
-CI runs the same checks on Ubuntu and macOS. For a manual check, mark a diagonal pan in mpv and confirm PureMPV shows both times. Press Ctrl+J and inspect the saved PNG for continuous outlines and transparent corners. Retry to confirm overwrite protection. Change the range, set a crop and check that the excluded border is gone.
+CI runs the same checks on Ubuntu and macOS. For a manual check, mark a diagonal pan in mpv and confirm PureMPV shows both times. Press Ctrl+J and inspect the saved PNG for continuous outlines and transparent corners. Retry with the same range and `video-range` naming to confirm overwrite protection. Change the range, set a crop and check that the excluded border is gone.
 
 ## License
 

@@ -80,7 +80,7 @@ fn render_with_border(
 fn check(positions: &[(usize, usize)]) {
     let dir = clip(positions);
     let video = dir.path().join("test pan.mkv");
-    let result = Command::new(env!("CARGO_BIN_EXE_pstitch"))
+    let result = range_command(&dir)
         .arg(video)
         .args(["0.1", "00:00:00.700"])
         .output()
@@ -173,8 +173,7 @@ fn reverse_diagonal_leaves_unseen_corners_transparent() {
 #[test]
 fn crop_is_applied_to_every_frame_of_a_leftward_pan() {
     let dir = clip(&[(37, 0), (31, 0), (20, 0), (13, 0), (8, 0), (0, 0)]);
-    let result = Command::new(env!("CARGO_BIN_EXE_pstitch"))
-        .current_dir(dir.path())
+    let result = range_command(&dir)
         .args(["test pan.mkv", "0", "0.6", "--crop", "80:50:7:5"])
         .output()
         .unwrap();
@@ -195,8 +194,7 @@ fn rejects_empty_or_stationary_pans_without_leaving_a_png() {
         vec!["1", "0"],
         vec!["0", "0.2", "--crop", "96:64:1:0"],
     ] {
-        let result = Command::new(env!("CARGO_BIN_EXE_pstitch"))
-            .current_dir(dir.path())
+        let result = range_command(&dir)
             .arg("test pan.mkv")
             .args(&args)
             .output()
@@ -211,8 +209,7 @@ fn never_replaces_an_existing_output() {
     let dir = clip(&[(0, 0), (3, 0)]);
     let output = dir.path().join("test pan-0-200.png");
     std::fs::write(&output, b"existing file").unwrap();
-    let result = Command::new(env!("CARGO_BIN_EXE_pstitch"))
-        .current_dir(dir.path())
+    let result = range_command(&dir)
         .args(["test pan.mkv", "0", "0.2"])
         .output()
         .unwrap();
@@ -245,8 +242,7 @@ fn aligns_fine_offsets_in_a_large_red_and_blue_drawing() {
         [v, 0, 255 - v]
     }
     let dir = render(&[(0, 0), (7, 0), (16, 0), (27, 0)], 384, 216, drawing);
-    let result = Command::new(env!("CARGO_BIN_EXE_pstitch"))
-        .current_dir(dir.path())
+    let result = range_command(&dir)
         .args(["test pan.mkv", "0", "0.4"])
         .output()
         .unwrap();
@@ -256,4 +252,105 @@ fn aligns_fine_offsets_in_a_large_red_and_blue_drawing() {
         let [r, g, b] = drawing(n % 411, n / 411);
         assert_eq!(*pixel, [r, g, b, 255]);
     }
+}
+
+fn range_command(dir: &tempfile::TempDir) -> Command {
+    let mut cmd = pstitch(dir);
+    cmd.args(["--filename", "video-range", "--output-dir", "."]);
+    cmd
+}
+
+fn pstitch(dir: &tempfile::TempDir) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_pstitch"));
+    cmd.current_dir(dir.path())
+        .env("HOME", dir.path())
+        .env_remove("XDG_CONFIG_HOME");
+    cmd
+}
+
+#[test]
+fn default_name_uses_unix_microseconds_in_pictures() {
+    let dir = clip(&[(0, 0), (4, 0)]);
+    let now = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_micros()
+    };
+    let before = now();
+    for _ in 0..2 {
+        let out = pstitch(&dir)
+            .args(["test pan.mkv", "0", "0.2"])
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let path = std::path::PathBuf::from(String::from_utf8(out.stdout).unwrap().trim());
+        assert_eq!(
+            path.parent().unwrap(),
+            dir.path().join("Pictures/PureStitch")
+        );
+        assert!(path.is_file());
+        assert_eq!(path.extension().unwrap(), "png");
+        let timestamp = path
+            .file_stem()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .parse::<u128>()
+            .unwrap();
+        assert!((before..=now()).contains(&timestamp));
+    }
+    assert_eq!(
+        std::fs::read_dir(dir.path().join("Pictures/PureStitch"))
+            .unwrap()
+            .count(),
+        2
+    );
+}
+
+#[test]
+fn configured_video_name_expands_home_and_respects_cli_overrides() {
+    let dir = clip(&[(0, 0), (5, 0)]);
+    let config = dir.path().join(".config/pstitch");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::write(
+        config.join("config.toml"),
+        "output_dir = '~/My Stitches'\nfilename = 'video'\n",
+    )
+    .unwrap();
+    let run = |extra: &[&str]| {
+        pstitch(&dir)
+            .args(extra)
+            .args(["--", "test pan.mkv", "0", "0.2"])
+            .output()
+            .unwrap()
+    };
+    let configured = run(&[]);
+    assert!(configured.status.success());
+    assert!(dir.path().join("My Stitches/test pan.png").is_file());
+    assert!(!run(&[]).status.success());
+    let explicit = run(&["--output-dir", "$HOME/Other", "--filename", "video-range"]);
+    assert!(explicit.status.success());
+    assert!(dir.path().join("Other/test pan-0-200.png").is_file());
+}
+
+#[test]
+fn invalid_xdg_config_reports_the_path_before_writing() {
+    let dir = clip(&[(0, 0), (3, 0)]);
+    let root = dir.path().join("settings");
+    std::fs::create_dir_all(root.join("pstitch")).unwrap();
+    let config = root.join("pstitch/config.toml");
+    std::fs::write(&config, "filename = 'typo'").unwrap();
+    let out = pstitch(&dir)
+        .env("XDG_CONFIG_HOME", &root)
+        .args(["test pan.mkv", "0", "0.2"])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains(config.to_str().unwrap()));
+    assert!(!dir.path().join("Pictures").exists());
 }
