@@ -14,11 +14,11 @@ This shot pans upward. Both frames are 1920 × 1080. PureStitch uses the frames 
   <a href="docs/images/stitch.png"><img src="docs/images/stitch.png" width="560" alt="The full vertical stitch from head to skirt against a green background"></a>
 </p>
 
-## Install on Linux
+## Install on Linux or macOS
 
 ### From source
 
-Install stable Rust and FFmpeg 5.1 or newer. From a checkout or the unpacked [testing release](https://github.com/4ndrs/purestitch/releases/tag/v0.1.0), run the following commands.
+Install stable Rust and FFmpeg 5.1 or newer. From a checkout or the unpacked [testing release](https://github.com/4ndrs/purestitch/releases/tag/v0.2.0), run the following commands.
 
 ```sh
 cargo install --locked --path .
@@ -27,19 +27,27 @@ pstitch --version
 
 Make sure `pstitch` and `ffmpeg` are on the PATH used by mpv. Cargo normally installs the executable in `~/.cargo/bin/`.
 
+### Homebrew on macOS
+
+Install the [source formula](https://github.com/4ndrs/homebrew-apps). Homebrew supplies Rust and FFmpeg.
+
+```sh
+brew install --formula --build-from-source 4ndrs/apps/purestitch
+```
+
 ### Gentoo
 
-Once the [overlay package](https://github.com/4ndrs/gentoo-overlay/issues/49) lands, [register the 4ndrs overlay](https://github.com/4ndrs/gentoo-overlay#register-and-sync) if needed. On stable amd64, add this line to `/etc/portage/package.accept_keywords` or a file inside that directory.
+[Register the 4ndrs overlay](https://github.com/4ndrs/gentoo-overlay#register-and-sync) if needed. On stable amd64, add this line to `/etc/portage/package.accept_keywords` or a file inside that directory.
 
 ```text
-=media-video/purestitch-0.1.0::4ndrs ~amd64
+=media-video/purestitch-0.2.0::4ndrs ~amd64
 ```
 
 As root, sync the overlay and install the testing version.
 
 ```sh
 emaint sync -r 4ndrs
-emerge --ask =media-video/purestitch-0.1.0::4ndrs
+emerge --ask =media-video/purestitch-0.2.0::4ndrs
 ```
 
 ## From mpv
@@ -56,6 +64,13 @@ For the Gentoo package, use the installed copy instead.
 
 ```sh
 install -Dm644 /usr/share/purestitch/pstitch-helper.js ~/.config/mpv/scripts/pstitch-helper.js
+```
+
+For Homebrew, link the packaged helper so upgrades pick up the new version. Skip this step if you already installed a copy.
+
+```sh
+mkdir -p ~/.config/mpv/scripts
+ln -s "$(brew --prefix purestitch)/share/purestitch/pstitch-helper.js" ~/.config/mpv/scripts/pstitch-helper.js
 ```
 
 Restart mpv and open a local video.
