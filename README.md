@@ -90,7 +90,9 @@ executable=pstitch
 
 ### Using pwebm-helper alongside PureStitch
 
-Both helpers read the same PureMPV marks and crop. You can keep both scripts in the mpv scripts directory. [pwebm-helper](https://github.com/4ndrs/pwebm-helper#installation) requires [pwebm](https://github.com/4ndrs/pwebm) for video exports. PureStitch only needs `pstitch-helper.js` and PureMPV for mpv integration.
+PureStitch needs only PureMPV and `pstitch-helper.js` for mpv integration.
+For video exports, you can also [install the helper bundled with pwebm](https://github.com/4ndrs/pwebm/blob/main/mpv/README.md#installation).
+Both scripts can stay in mpv’s scripts directory and use the same PureMPV marks and crop.
 
 | Default shortcut | Helper | Output |
 | --- | --- | --- |
